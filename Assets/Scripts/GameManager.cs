@@ -151,7 +151,6 @@ public class GameManager : MonoBehaviour
                 hintText.outlineWidth = hintOutlineWidth;
             }
 
-            // Mantém as pistas em uma única linha.
             hintText.enableWordWrapping = false;
             hintText.overflowMode = TextOverflowModes.Overflow;
             hintText.alignment = TextAlignmentOptions.BottomLeft;
@@ -316,7 +315,6 @@ public class GameManager : MonoBehaviour
         if (hintText == null) return;
         if (string.IsNullOrWhiteSpace(message)) return;
 
-        // Força render em uma linha, mesmo que a dica original tenha quebras.
         string singleLineMessage = message.Replace('\n', ' ').Replace('\r', ' ');
         hintText.text = singleLineMessage;
         if (hideHintWhenEmpty)
@@ -558,7 +556,6 @@ public class GameManager : MonoBehaviour
             yield break;
         }
 
-        // Reinicia o overlay em transparente para uma transicao suave.
         Color c = winFadeColor;
         c.a = 0f;
         winFadeOverlay.color = c;
@@ -1070,14 +1067,12 @@ public class GameManager : MonoBehaviour
         creditsRect.pivot = new Vector2(0.5f, 0.5f);
         ApplyCreditsStyle();
 
-        // Evita "pop" no primeiro frame: posiciona fora da tela e força layout antes de exibir.
         creditsRect.anchoredPosition = new Vector2(0f, -10000f);
         winCreditsText.gameObject.SetActive(true);
         Canvas.ForceUpdateCanvases();
         LayoutRebuilder.ForceRebuildLayoutImmediate(creditsRect);
         winCreditsText.ForceMeshUpdate();
 
-        // Garante rolagem de baixo para cima (estilo créditos clássicos).
         float lowerY = Mathf.Min(winCreditsStartY, winCreditsEndY);
         float upperY = Mathf.Max(winCreditsStartY, winCreditsEndY);
         float creditsHalfHeight = Mathf.Max(creditsRect.rect.height * 0.5f, 450f);
@@ -1223,7 +1218,6 @@ public class GameManager : MonoBehaviour
             return winIntroTitleContent;
         }
 
-        // Fontes estilo Star Wars geralmente têm cobertura melhor para A-Z sem acentos.
         string uppercase = winIntroTitleContent.ToUpperInvariant().Normalize(NormalizationForm.FormD);
         StringBuilder sb = new StringBuilder(uppercase.Length);
         for (int i = 0; i < uppercase.Length; i++)

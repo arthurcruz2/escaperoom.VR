@@ -30,7 +30,6 @@ namespace NavKeypad
             }
         }
 
-        // Compatibilidade com interatores que chamam "Interact" via SendMessage.
         public void Interact()
         {
             PressButton();

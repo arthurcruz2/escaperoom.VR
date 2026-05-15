@@ -23,7 +23,6 @@ public class PlayerController : MonoBehaviour
         Camera mainCam = Camera.main;
         if (mainCam != null)
         {
-            // Evita "cortes" na geometria quando o jogador chega muito perto de painéis/portas.
             mainCam.nearClipPlane = nearClipDistance;
             cam = mainCam.transform;
         }
@@ -47,39 +46,33 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
-        // Liberar cursor com ESC (útil para editar/testar)
         if (GameInput.GetCursorUnlockDown())
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
 
-        // Travar cursor de novo com clique
         if (GameInput.GetCursorRelockDown())
         {
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
         }
 
-        // Rotação horizontal do player
         Vector2 lookDelta = GameInput.GetLookDelta();
         float mouseX = lookDelta.x * mouseSensitivity;
         transform.Rotate(Vector3.up * mouseX);
 
-        // Rotação vertical da câmera
         float mouseY = lookDelta.y * mouseSensitivity;
         pitch -= mouseY;
         pitch = Mathf.Clamp(pitch, -80f, 80f);
         cam.localEulerAngles = new Vector3(pitch, 0f, 0f);
 
-        // Movimento
         Vector2 moveInput = GameInput.GetMoveVector();
         float h = moveInput.x;
         float v = moveInput.y;
 
         Vector3 move = (transform.right * h + transform.forward * v) * moveSpeed;
 
-        // Gravidade
         if (controller.isGrounded && verticalVelocity < 0f)
             verticalVelocity = -2f;
 
@@ -94,7 +87,6 @@ public class PlayerController : MonoBehaviour
         if (!logBlockingColliders || hit.collider == null) return;
         if (Time.time - lastColliderLogTime < colliderLogInterval) return;
 
-        // Evita spam com o chão: focamos em bloqueios laterais relevantes.
         if (hit.moveDirection.y < -0.6f) return;
 
         lastColliderLogTime = Time.time;

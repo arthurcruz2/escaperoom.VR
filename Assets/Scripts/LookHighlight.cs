@@ -9,7 +9,6 @@ public class LookHighlight : MonoBehaviour
 
     void Start()
     {
-        // Pega renderer do objeto e dos filhos (inclui o asset visual)
         renderers = GetComponentsInChildren<Renderer>(true);
         originalEmissionColors = new Color[renderers.Length];
 

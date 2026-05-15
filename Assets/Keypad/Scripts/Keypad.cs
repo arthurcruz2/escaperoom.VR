@@ -26,9 +26,9 @@ namespace NavKeypad
         [Range(0, 5)]
         [SerializeField] private float screenIntensity = 2.5f;
         [Header("Colors")]
-        [SerializeField] private Color screenNormalColor = new Color(0.98f, 0.50f, 0.032f, 1f); //orangy
-        [SerializeField] private Color screenDeniedColor = new Color(1f, 0f, 0f, 1f); //red
-        [SerializeField] private Color screenGrantedColor = new Color(0f, 0.62f, 0.07f); //greenish
+        [SerializeField] private Color screenNormalColor = new Color(0.98f, 0.50f, 0.032f, 1f);
+        [SerializeField] private Color screenDeniedColor = new Color(1f, 0f, 0f, 1f);
+        [SerializeField] private Color screenGrantedColor = new Color(0f, 0.62f, 0.07f);
         [Header("SoundFx")]
         [SerializeField] private AudioClip buttonClickedSfx;
         [SerializeField] private AudioClip accessDeniedSfx;
@@ -53,7 +53,6 @@ namespace NavKeypad
         }
 
 
-        //Gets value from pressedbutton
         public void AddInput(string input)
         {
             if (displayingResult || accessWasGranted) return;
@@ -68,7 +67,7 @@ namespace NavKeypad
                     CheckCombo();
                     break;
                 default:
-                    if (currentInput != null && currentInput.Length == 9) // 9 max passcode size 
+                    if (currentInput != null && currentInput.Length == 9)
                     {
                         return;
                     }
@@ -98,7 +97,6 @@ namespace NavKeypad
 
         }
 
-        //mainly for animations 
         private IEnumerator DisplayResultRoutine(bool granted)
         {
             displayingResult = true;
