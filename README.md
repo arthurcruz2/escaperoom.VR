@@ -16,9 +16,9 @@ Encontre 3 pistas numéricas espalhadas pela sala, descubra a senha correta e es
 ## Como jogar
 
 1. Acesse a aba **Releases**
-2. Baixe o `.zip` da versão mais recente
+2. Baixe o o arquivo `EscapeRoom_v1.0.zip`
 3. Extraia os arquivos
-4. Execute `EscapeRoomVR.exe`
+4. Execute `EscapeRoomVR_CodeBreaker.exe`
 
 ## Como abrir no Unity
 
