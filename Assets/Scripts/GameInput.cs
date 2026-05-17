@@ -5,6 +5,53 @@ using UnityEngine.InputSystem;
 
 public static class GameInput
 {
+    private const float GamepadLookSensitivity = 70f;
+
+    public static bool GetStartGameDown(KeyCode fallbackKey = KeyCode.E)
+    {
+        if (GetGamepadStartDown()) return true;
+#if ENABLE_INPUT_SYSTEM
+        Keyboard kb = Keyboard.current;
+        if (kb != null && kb.eKey.wasPressedThisFrame) return true;
+#endif
+        return Input.GetKeyDown(fallbackKey);
+    }
+
+    public static bool GetGamepadStartDown()
+    {
+#if ENABLE_INPUT_SYSTEM
+        if (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame)
+        {
+            return true;
+        }
+
+        var gamepads = Gamepad.all;
+        for (int i = 0; i < gamepads.Count; i++)
+        {
+            Gamepad pad = gamepads[i];
+            if (pad != null && pad.startButton.wasPressedThisFrame)
+            {
+                return true;
+            }
+        }
+#elif ENABLE_LEGACY_INPUT_MANAGER
+        if (Input.GetKeyDown(KeyCode.JoystickButton7))
+        {
+            return true;
+        }
+
+        for (KeyCode key = KeyCode.Joystick1Button7; key <= KeyCode.Joystick8Button7; key++)
+        {
+            if (Input.GetKeyDown(key))
+            {
+                return true;
+            }
+        }
+#endif
+
+        return false;
+    }
+
     public static Vector2 GetMoveVector()
     {
 #if ENABLE_INPUT_SYSTEM
@@ -48,7 +95,7 @@ public static class GameInput
             Gamepad gamepad = Gamepad.current;
             if (gamepad != null)
             {
-                look += gamepad.rightStick.ReadValue() * (120f * Time.deltaTime);
+                look += gamepad.rightStick.ReadValue() * (GamepadLookSensitivity * Time.deltaTime);
             }
 
             return look;
@@ -101,14 +148,10 @@ public static class GameInput
 
     public static bool GetRestartDown(KeyCode fallbackKey = KeyCode.R)
     {
+        if (GetGamepadStartDown()) return true;
 #if ENABLE_INPUT_SYSTEM
         Keyboard kb = Keyboard.current;
-        Gamepad gamepad = Gamepad.current;
-        if ((kb != null && kb.rKey.wasPressedThisFrame) ||
-            (gamepad != null && gamepad.startButton.wasPressedThisFrame))
-        {
-            return true;
-        }
+        if (kb != null && kb.rKey.wasPressedThisFrame) return true;
 #endif
         return Input.GetKeyDown(fallbackKey);
     }

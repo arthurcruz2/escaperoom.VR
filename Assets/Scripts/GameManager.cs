@@ -3,6 +3,9 @@ using TMPro;
 using UnityEngine.UI;
 using System.Globalization;
 using System.Text;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 public class GameManager : MonoBehaviour
 {
     public float timeRemaining = 60f;
@@ -106,7 +109,8 @@ public class GameManager : MonoBehaviour
 
     [Header("End Restart Prompt")]
     [SerializeField] private TMP_Text restartPromptText;
-    [SerializeField] private string restartPromptContent = "Pressione R para reiniciar";
+    [SerializeField] private string restartPromptContent = "Pressione R ou Start para reiniciar o jogo";
+    [SerializeField, Min(10f)] private float restartPromptFontSize = 34f;
     [SerializeField, Min(0f)] private float restartPromptLeadTimeBeforeCreditsEnd = 5f;
     [SerializeField] private bool restartPromptBlink = true;
     [SerializeField, Min(0.1f)] private float restartPromptBlinkSpeed = 2.6f;
@@ -114,8 +118,33 @@ public class GameManager : MonoBehaviour
 
     [Header("Interaction UI")]
     [SerializeField] private GazeInteractor gazeInteractor;
+    [SerializeField] private PlayerController playerController;
+
+    [Header("Start Screen")]
+    [SerializeField] private bool requireManualStart = true;
+    [SerializeField] private string startScreenTitle = "ESCAPE ROOM VR";
+    [SerializeField] private string startScreenSubtitle = "CODEBREAKER";
+    [SerializeField] private string startScreenObjective = "Encontre 3 pistas, descubra a senha e escape antes do tempo acabar.";
+    [SerializeField] private string startScreenKeyboardMouseControls = "TECLADO E MOUSE: Mover: WASD | Olhar: Mouse | Interagir: E";
+    [SerializeField] private string startScreenGamepadControls = "CONTROLE: Mover: Analogico esquerdo | Olhar: Analogico direito | Interagir: A";
+    [SerializeField] private string startScreenPrompt = "Pressione E no teclado ou Start no controle para comecar o jogo!";
+    [SerializeField] private string startScreenFooter = "Versao Beta  |  Feito por Arthur Cruz";
+    [SerializeField] private Color startScreenBackgroundColor = new Color(0f, 0f, 0f, 0.88f);
+    [SerializeField] private Color startScreenTitleColor = new Color(1f, 1f, 1f, 0.98f);
+    [SerializeField] private Color startScreenPromptColor = Color.white;
+    [SerializeField] private Color startScreenPanelColor = new Color(0.07f, 0.06f, 0.05f, 0.9f);
+    [SerializeField] private Color startScreenPanelBorderColor = new Color(1f, 1f, 1f, 0.18f);
+    [SerializeField] private Color startScreenSectionColor = new Color(1f, 1f, 1f, 0.08f);
+    [Header("Start Screen Typography")]
+    [SerializeField] private TMP_FontAsset startScreenTitleFont;
+    [SerializeField] private TMP_FontAsset startScreenBodyFont;
+    [SerializeField] private FontWeight startScreenTitleWeight = FontWeight.Black;
+    [SerializeField, Range(-10f, 25f)] private float startScreenTitleCharacterSpacing = 7f;
+    [SerializeField] private FontWeight startScreenBodyWeight = FontWeight.Medium;
+    [SerializeField, Range(-10f, 15f)] private float startScreenBodyCharacterSpacing = 0.5f;
 
     private bool gameEnded = false;
+    private bool gameStarted;
     private Image winFadeOverlay;
     private Coroutine winFadeCoroutine;
     private Coroutine winMusicStartCoroutine;
@@ -127,15 +156,25 @@ public class GameManager : MonoBehaviour
     private float winMusicBaseVolume = 1f;
     private Image crawlHorizonFadeImage;
     private Sprite crawlHorizonFadeSprite;
+    private GameObject startScreenCanvasObject;
+    private const string DefaultStartScreenPrompt = "Pressione E no teclado ou Start no controle para comecar o jogo!";
+    private const string DefaultStartScreenFooter = "Versao Beta  |  Feito por Arthur Cruz";
 
     void Start()
     {
+        startScreenPrompt = DefaultStartScreenPrompt;
+        startScreenFooter = DefaultStartScreenFooter;
+        EnsureStartScreenFonts();
+        ApplyGameplayFontsToSceneTexts();
+
         if (winText != null) winText.SetActive(false);
         if (loseText != null) loseText.SetActive(false);
 
         if (applyTimerStyleOnStart && timerText != null)
         {
             timerText.fontStyle |= FontStyles.Bold;
+            timerText.enableWordWrapping = false;
+            timerText.overflowMode = TextOverflowModes.Overflow;
             timerText.color = timerFaceColor;
             timerText.outlineColor = timerOutlineColor;
             timerText.outlineWidth = timerOutlineWidth;
@@ -185,6 +224,12 @@ public class GameManager : MonoBehaviour
             winIntroTitleText.enableWordWrapping = true;
             winIntroTitleText.alignment = TextAlignmentOptions.Center;
         }
+        if (restartPromptText != null)
+        {
+            ApplyRestartPromptTypography(restartPromptText);
+            restartPromptText.fontSize = restartPromptFontSize;
+            restartPromptText.gameObject.SetActive(false);
+        }
         if (winIntroTitleImage != null)
         {
             winIntroTitleImage.gameObject.SetActive(false);
@@ -209,10 +254,36 @@ public class GameManager : MonoBehaviour
         {
             gazeInteractor = Object.FindFirstObjectByType<GazeInteractor>();
         }
+
+        if (playerController == null)
+        {
+            playerController = Object.FindFirstObjectByType<PlayerController>();
+        }
+
+        gameStarted = !requireManualStart;
+        if (requireManualStart)
+        {
+            ShowStartScreen();
+        }
+        else
+        {
+            EnableGameplayControls(true);
+        }
+
+        RefreshTimerText();
     }
 
     void Update()
     {
+        if (!gameStarted)
+        {
+            if (ShouldStartGameNow())
+            {
+                BeginGame();
+            }
+            return;
+        }
+
         if (canRestartNow && GameInput.GetRestartDown(KeyCode.R))
         {
             RestartGame();
@@ -230,10 +301,279 @@ public class GameManager : MonoBehaviour
 
         if (timerText != null)
         {
-            timerText.text = "Tempo: " + Mathf.CeilToInt(timeRemaining).ToString();
-            timerText.color = GetTimerColorByRemainingTime(timeRemaining);
+            RefreshTimerText();
         }
     }
+
+    private bool ShouldStartGameNow()
+    {
+        return GameInput.GetStartGameDown(KeyCode.E);
+    }
+
+    public void BeginGame()
+    {
+        if (gameStarted || gameEnded) return;
+
+        gameStarted = true;
+        if (startScreenCanvasObject != null)
+        {
+            startScreenCanvasObject.SetActive(false);
+        }
+        FinalizeGameStart();
+    }
+
+    private void ShowStartScreen()
+    {
+        EnableGameplayControls(false);
+        EnsureStartScreenCanvas();
+
+        if (startScreenCanvasObject != null)
+        {
+            startScreenCanvasObject.SetActive(true);
+        }
+
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    private void EnableGameplayControls(bool enabled)
+    {
+        if (playerController != null)
+        {
+            playerController.enabled = enabled;
+        }
+
+        if (gazeInteractor != null)
+        {
+            gazeInteractor.enabled = enabled;
+            if (!enabled)
+            {
+                gazeInteractor.SetReticleEnabled(false);
+            }
+        }
+    }
+
+    private void RefreshTimerText()
+    {
+        if (timerText == null) return;
+        timerText.text = "Tempo: " + Mathf.CeilToInt(timeRemaining).ToString();
+        timerText.color = GetTimerColorByRemainingTime(timeRemaining);
+    }
+
+    private void EnsureStartScreenCanvas()
+    {
+        if (startScreenCanvasObject != null) return;
+        EnsureStartScreenFonts();
+
+        startScreenCanvasObject = new GameObject("StartScreenCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        Canvas canvas = startScreenCanvasObject.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = short.MaxValue;
+
+        CanvasScaler scaler = startScreenCanvasObject.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        GameObject backgroundObject = new GameObject("Background", typeof(RectTransform), typeof(Image));
+        backgroundObject.transform.SetParent(startScreenCanvasObject.transform, false);
+        RectTransform backgroundRect = backgroundObject.GetComponent<RectTransform>();
+        backgroundRect.anchorMin = Vector2.zero;
+        backgroundRect.anchorMax = Vector2.one;
+        backgroundRect.offsetMin = Vector2.zero;
+        backgroundRect.offsetMax = Vector2.zero;
+        backgroundObject.GetComponent<Image>().color = startScreenBackgroundColor;
+
+        GameObject panelObject = new GameObject("MenuPanel", typeof(RectTransform), typeof(Image), typeof(Outline));
+        panelObject.transform.SetParent(startScreenCanvasObject.transform, false);
+        RectTransform panelRect = panelObject.GetComponent<RectTransform>();
+        panelRect.anchorMin = new Vector2(0.5f, 0.5f);
+        panelRect.anchorMax = new Vector2(0.5f, 0.5f);
+        panelRect.pivot = new Vector2(0.5f, 0.5f);
+        panelRect.sizeDelta = new Vector2(1260f, 780f);
+        panelRect.anchoredPosition = Vector2.zero;
+
+        Image panelImage = panelObject.GetComponent<Image>();
+        panelImage.color = startScreenPanelColor;
+
+        Outline panelOutline = panelObject.GetComponent<Outline>();
+        panelOutline.effectColor = startScreenPanelBorderColor;
+        panelOutline.effectDistance = new Vector2(2f, -2f);
+
+        CreateStartScreenLabel(panelObject.transform, "Title", startScreenTitle, 82f, startScreenTitleColor, new Vector2(0f, 285f), FontStyles.Bold, TextAlignmentOptions.Center, new Vector2(1100f, 108f), startScreenTitleFont);
+        CreateStartScreenLabel(panelObject.transform, "Subtitle", startScreenSubtitle, 42f, startScreenTitleColor, new Vector2(0f, 225f), FontStyles.Bold, TextAlignmentOptions.Center, new Vector2(1100f, 78f), startScreenTitleFont);
+
+        const float objectiveBlockY = 120f;
+        const float startBlockY = -165f;
+        float controlsBlockY = (objectiveBlockY + startBlockY) * 0.5f;
+
+        CreateStartScreenInfoBlock(panelObject.transform, "ObjectiveBlock", "OBJETIVO", startScreenObjective, new Vector2(0f, objectiveBlockY), 92f, 22f, -12f);
+        CreateStartScreenInfoBlock(panelObject.transform, "ControlsBlock", "CONTROLES", $"{startScreenKeyboardMouseControls}\n{startScreenGamepadControls}", new Vector2(0f, controlsBlockY), 168f, 48f, -30f);
+        CreateStartScreenInfoBlock(panelObject.transform, "StartBlock", "INICIAR", startScreenPrompt, new Vector2(0f, startBlockY), 92f, 22f, -12f);
+
+        CreateStartScreenLabel(panelObject.transform, "Footer", startScreenFooter, 20f, new Color(1f, 1f, 1f, 0.75f), new Vector2(0f, -250f), FontStyles.Normal, TextAlignmentOptions.Center, new Vector2(1080f, 38f), startScreenBodyFont);
+    }
+
+    private TextMeshProUGUI CreateStartScreenInfoBlock(Transform parent, string objectName, string header, string body, Vector2 anchoredPosition, float height, float headerY = 30f, float bodyY = -12f, bool usePromptColorForHeader = false)
+    {
+        GameObject blockObject = new GameObject(objectName, typeof(RectTransform), typeof(Image), typeof(Outline));
+        blockObject.transform.SetParent(parent, false);
+
+        RectTransform blockRect = blockObject.GetComponent<RectTransform>();
+        blockRect.anchorMin = new Vector2(0.5f, 0.5f);
+        blockRect.anchorMax = new Vector2(0.5f, 0.5f);
+        blockRect.pivot = new Vector2(0.5f, 0.5f);
+        blockRect.sizeDelta = new Vector2(1080f, height);
+        blockRect.anchoredPosition = anchoredPosition;
+
+        Image blockImage = blockObject.GetComponent<Image>();
+        blockImage.color = startScreenSectionColor;
+
+        Outline blockOutline = blockObject.GetComponent<Outline>();
+        blockOutline.effectColor = new Color(1f, 1f, 1f, 0.16f);
+        blockOutline.effectDistance = new Vector2(1f, -1f);
+
+        Color headerColor = usePromptColorForHeader ? startScreenPromptColor : startScreenTitleColor;
+        CreateStartScreenLabel(blockObject.transform, "Header", header, 28f, headerColor, new Vector2(0f, headerY), FontStyles.Bold, TextAlignmentOptions.Center, new Vector2(980f, 40f), startScreenTitleFont);
+        return CreateStartScreenLabel(blockObject.transform, "Body", body, 25f, startScreenPromptColor, new Vector2(0f, bodyY), FontStyles.Normal, TextAlignmentOptions.Center, new Vector2(980f, 76f), startScreenBodyFont);
+    }
+
+    private TextMeshProUGUI CreateStartScreenLabel(Transform parent, string objectName, string content, float fontSize, Color color, Vector2 anchoredPosition, FontStyles style, TextAlignmentOptions alignment, Vector2 size, TMP_FontAsset customFont)
+    {
+        if (parent == null) return null;
+
+        GameObject textObject = new GameObject(objectName, typeof(RectTransform), typeof(TextMeshProUGUI));
+        textObject.transform.SetParent(parent, false);
+        RectTransform rect = textObject.GetComponent<RectTransform>();
+        bool isLeftAligned = alignment == TextAlignmentOptions.Left ||
+                             alignment == TextAlignmentOptions.TopLeft ||
+                             alignment == TextAlignmentOptions.BottomLeft ||
+                             alignment == TextAlignmentOptions.MidlineLeft ||
+                             alignment == TextAlignmentOptions.BaselineLeft;
+
+        if (isLeftAligned)
+        {
+            rect.anchorMin = new Vector2(0f, 0.5f);
+            rect.anchorMax = new Vector2(0f, 0.5f);
+            rect.pivot = new Vector2(0f, 0.5f);
+        }
+        else
+        {
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+        }
+        rect.sizeDelta = size;
+        rect.anchoredPosition = anchoredPosition;
+
+        TextMeshProUGUI text = textObject.GetComponent<TextMeshProUGUI>();
+        text.text = content;
+        text.fontSize = fontSize;
+        text.color = color;
+        text.alignment = alignment;
+        text.fontStyle = style;
+        text.enableWordWrapping = true;
+        text.overflowMode = TextOverflowModes.Overflow;
+        if (customFont != null)
+        {
+            text.font = customFont;
+        }
+
+        if (customFont == startScreenTitleFont)
+        {
+            text.fontWeight = startScreenTitleWeight;
+            text.characterSpacing = startScreenTitleCharacterSpacing;
+        }
+        else
+        {
+            text.fontWeight = startScreenBodyWeight;
+            text.characterSpacing = startScreenBodyCharacterSpacing;
+        }
+        return text;
+    }
+
+    private void EnsureStartScreenFonts()
+    {
+        if (startScreenTitleFont == null && starWarsIntroTitleFont != null)
+        {
+            startScreenTitleFont = starWarsIntroTitleFont;
+        }
+
+        if (startScreenBodyFont == null)
+        {
+            startScreenBodyFont = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+            if (startScreenBodyFont == null)
+            {
+                startScreenBodyFont = TMP_Settings.defaultFontAsset;
+            }
+        }
+
+        if (startScreenTitleFont == null)
+        {
+            startScreenTitleFont = startScreenBodyFont;
+        }
+    }
+
+    private void ApplyGameplayFontsToSceneTexts()
+    {
+        TMP_Text[] sceneTexts = Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < sceneTexts.Length; i++)
+        {
+            TMP_Text text = sceneTexts[i];
+            if (text == null) continue;
+
+            if (timerText != null && text == timerText)
+            {
+                ApplyTimerTypography(text);
+            }
+            else if ((winCreditsText != null && text == winCreditsText) ||
+                     (restartPromptText != null && text == restartPromptText))
+            {
+                continue;
+            }
+            else
+            {
+                ApplyBodyTypography(text);
+            }
+        }
+    }
+
+    private void ApplyTimerTypography(TMP_Text text)
+    {
+        if (text == null || startScreenTitleFont == null) return;
+        text.font = startScreenTitleFont;
+        text.fontWeight = FontWeight.Bold;
+        text.characterSpacing = 0f;
+        text.enableWordWrapping = false;
+        text.overflowMode = TextOverflowModes.Overflow;
+    }
+
+    private void ApplyBodyTypography(TMP_Text text)
+    {
+        if (text == null || startScreenBodyFont == null) return;
+        text.font = startScreenBodyFont;
+        text.fontWeight = startScreenBodyWeight;
+        text.characterSpacing = startScreenBodyCharacterSpacing;
+    }
+
+    private static void ApplyRestartPromptTypography(TMP_Text text)
+    {
+        if (text == null) return;
+        if (TMP_Settings.defaultFontAsset != null)
+        {
+            text.font = TMP_Settings.defaultFontAsset;
+        }
+        text.fontWeight = FontWeight.Bold;
+        text.characterSpacing = 0f;
+    }
+
+    private void FinalizeGameStart()
+    {
+        EnableGameplayControls(true);
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+    }
+
 
     private Color GetTimerColorByRemainingTime(float remaining)
     {
@@ -734,18 +1074,14 @@ public class GameManager : MonoBehaviour
         introTextObj.transform.SetParent(introCanvasObj.transform, false);
 
         TextMeshProUGUI runtimeIntroText = introTextObj.AddComponent<TextMeshProUGUI>();
+        ApplyBodyTypography(runtimeIntroText);
         runtimeIntroText.fontSize = winIntroTitleFontSize;
-        runtimeIntroText.fontStyle = starWarsIntroTitleFont != null ? FontStyles.Normal : FontStyles.Bold;
+        runtimeIntroText.fontStyle = FontStyles.Bold;
         runtimeIntroText.color = winIntroTitleColor;
         runtimeIntroText.outlineColor = Color.black;
         runtimeIntroText.outlineWidth = 0.18f;
         runtimeIntroText.enableWordWrapping = true;
         runtimeIntroText.alignment = TextAlignmentOptions.Center;
-        if (starWarsIntroTitleFont != null)
-        {
-            runtimeIntroText.font = starWarsIntroTitleFont;
-        }
-
         RectTransform rect = runtimeIntroText.rectTransform;
         rect.anchorMin = new Vector2(0.5f, 0.5f);
         rect.anchorMax = new Vector2(0.5f, 0.5f);
@@ -802,15 +1138,8 @@ public class GameManager : MonoBehaviour
 
         winIntroTitleText.text = GetIntroTitleDisplayText();
         winIntroTitleText.fontSize = winIntroTitleFontSize;
-        if (starWarsIntroTitleFont != null)
-        {
-            winIntroTitleText.font = starWarsIntroTitleFont;
-            winIntroTitleText.fontStyle = FontStyles.Normal;
-        }
-        else
-        {
-            winIntroTitleText.fontStyle = FontStyles.Bold;
-        }
+        ApplyBodyTypography(winIntroTitleText);
+        winIntroTitleText.fontStyle = FontStyles.Bold;
         winIntroTitleText.color = visibleColor;
         winIntroTitleText.gameObject.SetActive(true);
 
@@ -957,7 +1286,8 @@ public class GameManager : MonoBehaviour
         promptTextObj.transform.SetParent(promptCanvasObj.transform, false);
 
         TextMeshProUGUI runtimePromptText = promptTextObj.AddComponent<TextMeshProUGUI>();
-        runtimePromptText.fontSize = 42f;
+        ApplyRestartPromptTypography(runtimePromptText);
+        runtimePromptText.fontSize = restartPromptFontSize;
         runtimePromptText.fontStyle |= FontStyles.Bold;
         runtimePromptText.color = Color.white;
         runtimePromptText.outlineColor = Color.black;
@@ -981,6 +1311,8 @@ public class GameManager : MonoBehaviour
         EnsureRestartPromptText();
         if (restartPromptText == null) return;
 
+        ApplyRestartPromptTypography(restartPromptText);
+        restartPromptText.fontSize = restartPromptFontSize;
         restartPromptText.text = restartPromptContent;
         restartPromptText.gameObject.SetActive(true);
         canRestartNow = true;
