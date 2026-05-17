@@ -7,12 +7,15 @@
 [Uu]ser[Ss]ettings/
 [Mm]emoryCaptures/
 [Rr]ecordings/
+
 [Aa]ssets/_Recovery/
 [Aa]ssets/_Recovery.meta
-[Ss]treamingAssets/aa.meta
 
-# Auto-generated IDE files
+[Aa]ssets/[Ss]treamingAssets/aa.meta
+
+# IDE files
 .vscode/
+.idea/
 *.csproj
 *.sln
 *.slnx
@@ -29,11 +32,9 @@
 
 # Unity generated local files
 sysinfo.txt
-
-# Crash reports
 *.stacktrace
 
-# Builds at project root
+# Build outputs
 *.apk
 *.aab
 *.unitypackage
@@ -51,4 +52,3 @@ UnityPlayer.dll
 UnityCrashHandler64.exe
 dstorage.dll
 dstoragecore.dll
-README.local.backup.md
